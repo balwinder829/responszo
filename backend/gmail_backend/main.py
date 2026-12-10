@@ -40,6 +40,11 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class RegisterRequest(BaseModel):
+    email: str
+    password: str
+
+
 def build_oauth_flow() -> Flow:
     if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
         raise HTTPException(status_code=500, detail="Google OAuth credentials not set in .env")
@@ -59,6 +64,19 @@ def build_oauth_flow() -> Flow:
         redirect_uri=GOOGLE_REDIRECT_URI,
         autogenerate_code_verifier=False,
     )
+
+
+@app.post("/api/register")
+def register(payload: RegisterRequest):
+    if users_collection.find_one({"email": payload.email}):
+        raise HTTPException(status_code=400, detail="Email already registered")
+
+    hashed_password = bcrypt.hashpw(payload.password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+    users_collection.insert_one({
+        "email": payload.email,
+        "password": hashed_password,
+    })
+    return {"message": "Registration successful", "email": payload.email}
 
 
 @app.post("/api/login")

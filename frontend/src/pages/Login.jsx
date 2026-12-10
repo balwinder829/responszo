@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export default function Login({ onLoginSuccess }) {
+export default function Login({ onLoginSuccess, onSwitchToRegister }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -110,12 +110,23 @@ export default function Login({ onLoginSuccess }) {
 
             <button
               type="submit"
-              className="btn btn-primary btn-lg w-100 fs-6 fw-semibold rounded-3 shadow-sm"
+              className="btn btn-primary btn-lg w-100 fs-6 fw-semibold rounded-3 shadow-sm mb-3"
               disabled={loading}
             >
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
+
+          <div className="text-center small text-muted">
+            Don&apos;t have an account?{' '}
+            <button
+              type="button"
+              className="btn btn-link btn-sm p-0 fw-semibold text-decoration-none"
+              onClick={onSwitchToRegister}
+            >
+              Register
+            </button>
+          </div>
         </div>
       </div>
     </div>
