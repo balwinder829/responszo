@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 import base64
 import html
 import os
@@ -5,8 +6,10 @@ import re
 from email.utils import parseaddr
 os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
 import bcrypt
+import jwt
+import stripe
 from dotenv import find_dotenv, load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from google.auth.transport.requests import Request as GoogleRequest
@@ -15,13 +18,15 @@ from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from pydantic import BaseModel
 
-from db import emails_collection, tokens_collection, users_collection
+from db import emails_collection, payments_collection, tokens_collection, users_collection
 
 load_dotenv(find_dotenv())
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
 GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "http://localhost:8001/api/gmail/callback")
+JWT_SECRET = os.getenv("JWT_SECRET", "responszo-dev-jwt-secret")
+STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY")
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 
 app = FastAPI()
@@ -41,8 +46,48 @@ class LoginRequest(BaseModel):
 
 
 class RegisterRequest(BaseModel):
+    name: str
     email: str
+    phone: str
     password: str
+    confirm_password: str
+
+
+class PurchasePlanRequest(BaseModel):
+    email: str
+    plan_name: str
+    plan_price: str
+
+
+class StripeCheckoutRequest(BaseModel):
+    email: str
+
+
+class StripeVerifyRequest(BaseModel):
+    session_id: str
+
+
+def create_jwt(email: str) -> str:
+    payload = {
+        "sub": email,
+        "exp": datetime.now(timezone.utc) + timedelta(hours=24),
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
+
+
+def get_current_user(authorization: str = Header(default="")) -> dict:
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Missing or invalid token")
+    token = authorization.split(" ", 1)[1]
+    try:
+        decoded = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+
+    user = users_collection.find_one({"email": decoded.get("sub")})
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+    return user
 
 
 def build_oauth_flow() -> Flow:
@@ -68,20 +113,36 @@ def build_oauth_flow() -> Flow:
 
 @app.post("/api/register")
 def register(payload: RegisterRequest):
-    if users_collection.find_one({"email": payload.email}):
+    if not payload.name.strip():
+        raise HTTPException(status_code=400, detail="Full name is required")
+    if not re.match(r"^[\w.+-]+@[\w-]+\.[\w.-]+$", payload.email.strip()):
+        raise HTTPException(status_code=400, detail="Valid email address is required")
+    if len(payload.phone.strip()) < 7:
+        raise HTTPException(status_code=400, detail="Valid phone number is required")
+    if len(payload.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+    if payload.password != payload.confirm_password:
+        raise HTTPException(status_code=400, detail="Passwords do not match")
+
+    if users_collection.find_one({"email": payload.email.strip()}):
         raise HTTPException(status_code=400, detail="Email already registered")
 
     hashed_password = bcrypt.hashpw(payload.password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
     users_collection.insert_one({
-        "email": payload.email,
+        "name": payload.name.strip(),
+        "email": payload.email.strip(),
+        "phone": payload.phone.strip(),
         "password": hashed_password,
     })
-    return {"message": "Registration successful", "email": payload.email}
+    return {"message": "Registration successful", "email": payload.email.strip()}
 
 
 @app.post("/api/login")
 def login(payload: LoginRequest):
-    user = users_collection.find_one({"email": payload.email})
+    if not payload.email.strip() or not payload.password:
+        raise HTTPException(status_code=400, detail="Email and password are required")
+
+    user = users_collection.find_one({"email": payload.email.strip()})
     if not user:
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
@@ -89,11 +150,102 @@ def login(payload: LoginRequest):
     if not bcrypt.checkpw(payload.password.encode("utf-8"), stored_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
-    return {"message": "Login successful", "email": user["email"]}
+    return {
+        "message": "Login successful",
+        "email": user["email"],
+        "plan": user.get("plan"),
+        "access_token": create_jwt(user["email"]),
+    }
+
+
+@app.post("/api/plan/purchase")
+def purchase_plan(payload: PurchasePlanRequest):
+    plan_data = {
+        "name": payload.plan_name,
+        "price": payload.plan_price,
+        "status": "Active",
+        "purchased_at": datetime.now(timezone.utc).strftime("%d %b %Y, %I:%M %p UTC"),
+    }
+    result = users_collection.update_one(
+        {"email": payload.email},
+        {"$set": {"plan": plan_data}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {
+        "message": "Plan purchased",
+        "plan": plan_data,
+        "access_token": create_jwt(payload.email),
+    }
+
+
+@app.post("/api/stripe/create-checkout-session")
+def create_stripe_checkout_session(payload: StripeCheckoutRequest):
+    if not STRIPE_SECRET_KEY:
+        raise HTTPException(status_code=500, detail="STRIPE_SECRET_KEY is not set in .env")
+    stripe.api_key = STRIPE_SECRET_KEY
+    session = stripe.checkout.Session.create(
+        mode="payment",
+        customer_email=payload.email,
+        line_items=[
+            {
+                "price_data": {
+                    "currency": "inr",
+                    "product_data": {"name": "Responszo Pro Plan (1 Month)"},
+                    "unit_amount": 99900,
+                },
+                "quantity": 1,
+            }
+        ],
+        success_url="http://localhost:5173/?stripe_session_id={CHECKOUT_SESSION_ID}",
+        cancel_url="http://localhost:5173/?payment=cancelled",
+    )
+    return {"checkout_url": session.url}
+
+
+@app.post("/api/stripe/verify-session")
+def verify_stripe_session(payload: StripeVerifyRequest):
+    if not STRIPE_SECRET_KEY:
+        raise HTTPException(status_code=500, detail="STRIPE_SECRET_KEY is not set in .env")
+    stripe.api_key = STRIPE_SECRET_KEY
+    session = stripe.checkout.Session.retrieve(payload.session_id)
+    if session.payment_status != "paid":
+        raise HTTPException(status_code=400, detail="Payment not completed")
+
+    email = session.customer_email
+    paid_at = datetime.now(timezone.utc).strftime("%d %b %Y, %I:%M %p UTC")
+    plan_data = {
+        "name": "Pro Plan",
+        "price": "₹999/month",
+        "status": "Active",
+        "purchased_at": paid_at,
+    }
+    payments_collection.update_one(
+        {"stripe_session_id": session.id},
+        {
+            "$set": {
+                "email": email,
+                "stripe_session_id": session.id,
+                "payment_intent": session.payment_intent,
+                "amount": (session.amount_total or 99900) / 100,
+                "currency": (session.currency or "inr").upper(),
+                "payment_status": session.payment_status,
+                "plan_name": "Pro Plan",
+                "paid_at": paid_at,
+            }
+        },
+        upsert=True,
+    )
+    users_collection.update_one({"email": email}, {"$set": {"plan": plan_data}})
+    return {
+        "email": email,
+        "plan": plan_data,
+        "access_token": create_jwt(email),
+    }
 
 
 @app.get("/api/gmail/auth-url")
-def get_gmail_auth_url():
+def get_gmail_auth_url(user: dict = Depends(get_current_user)):
     flow = build_oauth_flow()
     auth_url, _ = flow.authorization_url(prompt="consent", access_type="offline")
     return {"auth_url": auth_url}
@@ -250,7 +402,7 @@ def sync_99acres_emails() -> list:
 
 
 @app.post("/api/gmail/extract")
-def extract_gmail_emails():
+def extract_gmail_emails(user: dict = Depends(get_current_user)):
     if not tokens_collection.find_one({"_id": "default_gmail"}):
         raise HTTPException(status_code=400, detail="Gmail is not connected yet")
     extracted = sync_99acres_emails()
@@ -258,6 +410,6 @@ def extract_gmail_emails():
 
 
 @app.get("/api/gmail/emails")
-def list_extracted_emails():
+def list_extracted_emails(user: dict = Depends(get_current_user)):
     emails = list(emails_collection.find({}, {"_id": 0}))
     return {"emails": emails}

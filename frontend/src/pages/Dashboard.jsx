@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react'
 
-export default function Dashboard({ userEmail, onLogout }) {
+export default function Dashboard({ userEmail, userPlan, authToken, onOpenPlans, onLogout }) {
   const [emails, setEmails] = useState([])
   const [selectedEmail, setSelectedEmail] = useState(null)
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
 
+  const isLocked = !userPlan || userPlan.status !== 'Active'
+
   const fetchStoredEmails = async () => {
+    if (isLocked) return
     try {
-      const res = await fetch('http://localhost:8001/api/gmail/emails')
+      const res = await fetch('http://localhost:8001/api/gmail/emails', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      })
       const data = await res.json()
       if (res.ok) setEmails(data.emails || [])
     } catch {
@@ -25,9 +30,17 @@ export default function Dashboard({ userEmail, onLogout }) {
     }
   }, [])
 
+  useEffect(() => {
+    if (!status) return
+    const timer = setTimeout(() => setStatus(''), 10000)
+    return () => clearTimeout(timer)
+  }, [status])
+
   const handleConnectGmail = async () => {
     try {
-      const res = await fetch('http://localhost:8001/api/gmail/auth-url')
+      const res = await fetch('http://localhost:8001/api/gmail/auth-url', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      })
       const data = await res.json()
       if (res.ok && data.auth_url) {
         window.location.href = data.auth_url
@@ -43,7 +56,10 @@ export default function Dashboard({ userEmail, onLogout }) {
     setLoading(true)
     setStatus('')
     try {
-      const res = await fetch('http://localhost:8001/api/gmail/extract', { method: 'POST' })
+      const res = await fetch('http://localhost:8001/api/gmail/extract', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` },
+      })
       const data = await res.json()
       if (res.ok) {
         setEmails(data.emails || [])
@@ -61,7 +77,14 @@ export default function Dashboard({ userEmail, onLogout }) {
   const withPhoneCount = emails.filter((e) => e.phone).length
 
   return (
-    <div className="d-flex min-vh-100" style={{ backgroundColor: '#f1f5f9' }}>
+    <div
+      className="position-relative min-vh-100"
+      style={{ background: 'linear-gradient(135deg, #334155 0%, #475569 50%, #1e293b 100%)' }}
+    >
+      <div
+        className="d-flex min-vh-100"
+        style={isLocked ? { filter: 'blur(8px)', pointerEvents: 'none', userSelect: 'none' } : undefined}
+      >
       <style>{`
         @keyframes fadeSlideUp {
           from { opacity: 0; transform: translateY(14px); }
@@ -75,7 +98,8 @@ export default function Dashboard({ userEmail, onLogout }) {
         .stat-card { transition: transform 0.2s ease, box-shadow 0.2s ease; }
         .stat-card:hover { transform: translateY(-4px); box-shadow: 0 10px 25px rgba(15, 23, 42, 0.1) !important; }
         .lead-row { transition: background-color 0.15s ease, transform 0.15s ease; }
-        .lead-row:hover { background-color: #f8fafc !important; }
+        .lead-row td, .table-dark th { background: transparent !important; }
+        .lead-row:hover td { background-color: rgba(255, 255, 255, 0.08) !important; }
         .sidebar-panel { transition: width 0.3s ease, padding 0.3s ease; overflow: hidden; }
         .sidebar-btn { transition: background-color 0.2s ease, transform 0.15s ease; }
         .sidebar-btn:hover { background-color: rgba(255, 255, 255, 0.1) !important; transform: translateX(3px); }
@@ -84,31 +108,22 @@ export default function Dashboard({ userEmail, onLogout }) {
 
       {/* Sidebar */}
       <aside
-        className="sidebar-panel d-flex flex-column justify-content-between text-white shadow"
+        className="sidebar-panel d-flex flex-column justify-content-between text-white"
         style={{
           width: sidebarOpen ? '250px' : '80px',
           minHeight: '100vh',
-          background: 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
+          background: 'rgba(255, 255, 255, 0.08)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderRight: '1px solid rgba(255, 255, 255, 0.18)',
           padding: sidebarOpen ? '24px 16px' : '24px 8px',
           flexShrink: 0,
         }}
       >
         <div>
-          <div className="d-flex align-items-center justify-content-between mb-4 px-1">
-            {sidebarOpen && (
-              <span className="badge bg-primary rounded-pill px-3 py-2 fw-semibold">
-                RESPONSZO
-              </span>
-            )}
-            <button
-              className="btn btn-sm btn-outline-light border-0"
-              onClick={() => setSidebarOpen((prev) => !prev)}
-              title="Toggle Sidebar"
-            >
-              {sidebarOpen ? '◀' : '▶'}
-            </button>
-          </div>
-
+         
+          <div className="d-flex align-items-center justify-content-between mb-4">
+            </div>
           <div className="d-flex flex-column gap-2">
             <button
               className={`btn text-white sidebar-btn rounded-3 py-2 fw-medium ${sidebarOpen ? 'text-start px-3' : 'text-center px-1 small'}`}
@@ -149,30 +164,53 @@ export default function Dashboard({ userEmail, onLogout }) {
       {/* Main Content */}
       <main className="flex-grow-1 p-4 overflow-auto">
         <div className="container-fluid">
-          <div className="d-flex justify-content-between align-items-center mb-4 fade-slide-up">
+          <div className="d-flex justify-content-between align-items-center mb-4 fade-slide-up text-white">
             <div>
-              <h3 className="fw-bold text-dark mb-0">Gmail Data Extractor</h3>
-              <small className="text-muted">99acres.com lead management • Auto-sync active</small>
+              <h3 className="fw-bold mb-0">Gmail Data Extractor</h3>
+              <small className="opacity-75">99acres.com lead management</small>
             </div>
           </div>
 
           <div className="row g-3 mb-4 fade-slide-up">
             <div className="col-md-4">
-              <div className="card stat-card border-0 shadow-sm rounded-4 p-3">
-                <div className="text-muted small fw-semibold text-uppercase">Total Leads</div>
-                <div className="fs-3 fw-bold text-dark mt-1">{emails.length}</div>
+              <div
+                className="card stat-card border-0 shadow-sm rounded-4 p-3 text-white"
+                style={{
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  backdropFilter: 'blur(20px)',
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                }}
+              >
+                <div className="small fw-semibold text-uppercase opacity-75">Total Leads</div>
+                <div className="fs-3 fw-bold mt-1">{emails.length}</div>
               </div>
             </div>
             <div className="col-md-4">
-              <div className="card stat-card border-0 shadow-sm rounded-4 p-3">
-                <div className="text-muted small fw-semibold text-uppercase">With Phone Number</div>
-                <div className="fs-3 fw-bold text-primary mt-1">{withPhoneCount}</div>
+              <div
+                className="card stat-card border-0 shadow-sm rounded-4 p-3 text-white"
+                style={{
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  backdropFilter: 'blur(20px)',
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                }}
+              >
+                <div className="small fw-semibold text-uppercase opacity-75">With Phone Number</div>
+                <div className="fs-3 fw-bold text-white mt-1">{withPhoneCount}</div>
               </div>
             </div>
             <div className="col-md-4">
-              <div className="card stat-card border-0 shadow-sm rounded-4 p-3">
-                <div className="text-muted small fw-semibold text-uppercase">Source Filter</div>
-                <div className="fs-5 fw-bold text-success mt-2">@99acres.com</div>
+              <div
+                className="card stat-card border-0 shadow-sm rounded-4 p-3 text-white"
+                style={{
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  backdropFilter: 'blur(20px)',
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                }}
+              >
+                <div className="small fw-semibold text-uppercase opacity-75">Active Plan</div>
+                <div className="fs-5 fw-bold text-white mt-2">
+                  {userPlan ? `${userPlan.name} (${userPlan.price})` : 'No Plan'}
+                </div>
               </div>
             </div>
           </div>
@@ -183,15 +221,22 @@ export default function Dashboard({ userEmail, onLogout }) {
             </div>
           )}
 
-          <div className="card border-0 shadow-sm rounded-4 overflow-hidden fade-slide-up">
-            <div className="card-header bg-white border-bottom py-3 px-4">
-              <h6 className="fw-bold mb-0 text-dark">Extracted Leads</h6>
+          <div
+            className="card border-0 shadow-sm rounded-4 overflow-hidden fade-slide-up text-white"
+            style={{
+              background: 'rgba(255, 255, 255, 0.12)',
+              backdropFilter: 'blur(20px)',
+              border: '1px solid rgba(255, 255, 255, 0.2)',
+            }}
+          >
+            <div className="card-header bg-transparent border-bottom border-white border-opacity-25 py-3 px-4">
+              <h6 className="fw-bold mb-0 text-white">Extracted Leads</h6>
             </div>
             <div className="card-body p-0">
               <div className="table-responsive">
-                <table className="table align-middle mb-0">
-                  <thead className="table-light">
-                    <tr className="small text-uppercase text-secondary">
+                <table className="table table-dark table-borderless align-middle mb-0" style={{ '--bs-table-bg': 'transparent' }}>
+                  <thead>
+                    <tr className="small text-uppercase text-white opacity-75 border-bottom border-white border-opacity-25">
                       <th className="ps-4 py-3">Name</th>
                       <th className="py-3">Number</th>
                       <th className="py-3">Location</th>
@@ -202,7 +247,7 @@ export default function Dashboard({ userEmail, onLogout }) {
                   <tbody>
                     {emails.length === 0 ? (
                       <tr>
-                        <td colSpan="5" className="text-center text-muted py-5">
+                        <td colSpan="5" className="text-center text-white opacity-75 py-5">
                           No 99acres leads extracted yet. Click <strong>Connect Gmail</strong> then{' '}
                           <strong>Extract Emails</strong>.
                         </td>
@@ -211,26 +256,29 @@ export default function Dashboard({ userEmail, onLogout }) {
                       emails.map((item) => (
                         <tr
                           key={item.gmail_id}
-                          className="lead-row"
+                          className="lead-row border-bottom border-white border-opacity-10"
                           style={{ cursor: 'pointer' }}
                           onClick={() => setSelectedEmail(item)}
                         >
-                          <td className="ps-4 fw-semibold text-dark small">{item.name || '-'}</td>
-                          <td className="small text-primary fw-medium">{item.phone || '-'}</td>
+                          <td className="ps-4 fw-semibold text-white small">{item.name || '-'}</td>
+                          <td className="small text-white fw-medium">{item.phone || '-'}</td>
                           <td className="small">
                             {item.location ? (
-                              <span className="badge bg-light text-dark border fw-normal px-2 py-1">
+                              <span
+                                className="badge text-white fw-normal px-2 py-1"
+                                style={{ background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.22)' }}
+                              >
                                 {item.location}
                               </span>
                             ) : (
                               '-'
                             )}
                           </td>
-                          <td className="small text-muted">{item.date || '-'}</td>
+                          <td className="small text-white opacity-75">{item.date || '-'}</td>
                           <td className="pe-4 text-end">
                             <button
                               type="button"
-                              className="btn btn-sm btn-outline-primary rounded-3 px-3"
+                              className="btn btn-sm btn-outline-light rounded-3 px-3"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 setSelectedEmail(item)
@@ -254,19 +302,24 @@ export default function Dashboard({ userEmail, onLogout }) {
         <div
           className="modal show d-block"
           tabIndex="-1"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.65)' }}
+          style={{ backgroundColor: 'rgba(6, 19, 37, 0.55)', backdropFilter: 'blur(10px)' }}
           onClick={() => setSelectedEmail(null)}
         >
           <div
             className="modal-dialog modal-lg modal-dialog-centered modal-animate"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-              <div
-                className="modal-header text-white border-0"
-                style={{ background: 'linear-gradient(90deg, #0f172a 0%, #1e293b 100%)' }}
-              >
-                <h5 className="modal-title fw-bold">Lead Details</h5>
+            <div
+              className="modal-content border-0 shadow-lg rounded-4 overflow-hidden text-white"
+              style={{
+                background: 'rgba(255, 255, 255, 0.12)',
+                backdropFilter: 'blur(24px)',
+                WebkitBackdropFilter: 'blur(24px)',
+                border: '1px solid rgba(255, 255, 255, 0.24)',
+              }}
+            >
+              <div className="modal-header border-bottom border-white border-opacity-25">
+                <h5 className="modal-title fw-bold text-white">Lead Details</h5>
                 <button
                   type="button"
                   className="btn-close btn-close-white"
@@ -275,75 +328,136 @@ export default function Dashboard({ userEmail, onLogout }) {
               </div>
               <div className="modal-body p-4">
                 <div className="row g-3 small">
-                  <div className="col-md-6">
-                    <div className="p-3 bg-light rounded-3">
-                      <div className="text-muted mb-1">Name</div>
-                      <div className="fw-bold text-dark">{selectedEmail.name || '-'}</div>
+                  {[
+                    ['Name', selectedEmail.name],
+                    ['Phone Number', selectedEmail.phone],
+                    ['Email', selectedEmail.lead_email],
+                    ['BHK', selectedEmail.bhk],
+                    ['Location', selectedEmail.location],
+                    ['Price', selectedEmail.price],
+                  ].map(([label, val]) => (
+                    <div className="col-md-6" key={label}>
+                      <div
+                        className="p-3 rounded-3"
+                        style={{ background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255, 255, 255, 0.15)' }}
+                      >
+                        <div className="opacity-75 mb-1">{label}</div>
+                        <div className="fw-bold text-white">{val || '-'}</div>
+                      </div>
                     </div>
-                  </div>
-                  <div className="col-md-6">
-                    <div className="p-3 bg-light rounded-3">
-                      <div className="text-muted mb-1">Phone Number</div>
-                      <div className="fw-bold text-primary">{selectedEmail.phone || '-'}</div>
-                    </div>
-                  </div>
-                  <div className="col-md-6">
-                    <div className="p-3 bg-light rounded-3">
-                      <div className="text-muted mb-1">Email</div>
-                      <div className="fw-semibold text-dark">{selectedEmail.lead_email || '-'}</div>
-                    </div>
-                  </div>
-                  <div className="col-md-6">
-                    <div className="p-3 bg-light rounded-3">
-                      <div className="text-muted mb-1">BHK</div>
-                      <div className="fw-semibold text-dark">{selectedEmail.bhk || '-'}</div>
-                    </div>
-                  </div>
-                  <div className="col-md-6">
-                    <div className="p-3 bg-light rounded-3">
-                      <div className="text-muted mb-1">Location</div>
-                      <div className="fw-semibold text-dark">{selectedEmail.location || '-'}</div>
-                    </div>
-                  </div>
-                  <div className="col-md-6">
-                    <div className="p-3 bg-light rounded-3">
-                      <div className="text-muted mb-1">Price</div>
-                      <div className="fw-bold text-success">{selectedEmail.price || '-'}</div>
+                  ))}
+                  <div className="col-12">
+                    <div
+                      className="p-3 rounded-3"
+                      style={{ background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255, 255, 255, 0.15)' }}
+                    >
+                      <div className="opacity-75 mb-1">Email Date &amp; Time</div>
+                      <div className="fw-semibold text-white">{selectedEmail.date || '-'}</div>
                     </div>
                   </div>
                   <div className="col-12">
-                    <div className="p-3 bg-light rounded-3">
-                      <div className="text-muted mb-1">Email Date &amp; Time</div>
-                      <div className="fw-semibold text-dark">{selectedEmail.date || '-'}</div>
+                    <div
+                      className="p-3 rounded-3"
+                      style={{ background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255, 255, 255, 0.15)' }}
+                    >
+                      <div className="opacity-75 mb-1">Subject</div>
+                      <div className="fw-semibold text-white">{selectedEmail.subject || '-'}</div>
                     </div>
                   </div>
                   <div className="col-12">
-                    <div className="p-3 bg-light rounded-3">
-                      <div className="text-muted mb-1">Subject</div>
-                      <div className="fw-semibold text-dark">{selectedEmail.subject || '-'}</div>
-                    </div>
-                  </div>
-                  <div className="col-12">
-                    <div className="text-muted mb-1 fw-semibold">Full Message</div>
+                    <div className="opacity-75 mb-1 fw-semibold">Full Message</div>
                     <pre
-                      className="bg-light p-3 rounded-3 mb-0 border"
-                      style={{ whiteSpace: 'pre-wrap', maxHeight: '220px', overflowY: 'auto' }}
+                      className="p-3 rounded-3 mb-0 text-white"
+                      style={{
+                        whiteSpace: 'pre-wrap',
+                        maxHeight: '220px',
+                        overflowY: 'auto',
+                        background: 'rgba(255, 255, 255, 0.08)',
+                        border: '1px solid rgba(255, 255, 255, 0.15)',
+                      }}
                     >
                       {selectedEmail.body || '-'}
                     </pre>
                   </div>
                 </div>
               </div>
-              <div className="modal-footer border-0 bg-light">
+              <div className="modal-footer border-top border-white border-opacity-25">
                 <button
                   type="button"
-                  className="btn btn-secondary rounded-3 px-4"
+                  className="btn btn-light rounded-3 px-4 fw-semibold text-dark"
                   onClick={() => setSelectedEmail(null)}
                 >
                   Close
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+      </div>
+
+      {isLocked && (
+        <div
+          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center px-3"
+          style={{
+            background: 'rgba(6, 19, 37, 0.55)',
+            backdropFilter: 'blur(18px)',
+            WebkitBackdropFilter: 'blur(18px)',
+            zIndex: 1050,
+          }}
+        >
+          <div
+            className="modal-animate rounded-4 p-4 p-sm-5 text-center text-white shadow-lg"
+            style={{
+              maxWidth: '420px',
+              width: '100%',
+              background: 'rgba(255, 255, 255, 0.12)',
+              backdropFilter: 'blur(24px)',
+              WebkitBackdropFilter: 'blur(24px)',
+              border: '1px solid rgba(255, 255, 255, 0.24)',
+            }}
+          >
+            <div
+              className="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+              style={{
+                width: '72px',
+                height: '72px',
+                background: 'rgba(255, 255, 255, 0.14)',
+                border: '1px solid rgba(255, 255, 255, 0.25)',
+              }}
+            >
+              <svg
+                width="30"
+                height="30"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </div>
+            <h4 className="fw-bold mb-1">Dashboard Locked</h4>
+            <p className="small opacity-75 mb-4">
+              {userEmail} — Complete your plan payment to unlock.
+            </p>
+            <button
+              type="button"
+              className="btn btn-light btn-lg w-100 fw-semibold rounded-pill text-dark shadow-sm mb-2"
+              onClick={onOpenPlans}
+            >
+              Purchase Plan →
+            </button>
+            <button
+              type="button"
+              className="btn btn-link text-white opacity-75 text-decoration-none btn-sm w-100"
+              onClick={onLogout}
+            >
+              Logout
+            </button>
           </div>
         </div>
       )}

@@ -4,6 +4,8 @@ pymongo
 python-dotenv
 bcrypt
 certifi
+PyJWT
+stripe
 google-auth
 google-auth-oauthlib
 google-api-python-client

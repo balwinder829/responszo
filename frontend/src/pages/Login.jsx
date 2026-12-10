@@ -24,7 +24,7 @@ export default function Login({ onLoginSuccess, onSwitchToRegister }) {
       if (!response.ok) {
         setStatus({ type: 'danger', message: data.detail || 'Login failed' })
       } else {
-        onLoginSuccess(data.email)
+        onLoginSuccess(data.email, data.plan || null, data.access_token)
       }
     } catch {
       setStatus({ type: 'danger', message: 'Cannot connect to server' })
@@ -35,97 +35,106 @@ export default function Login({ onLoginSuccess, onSwitchToRegister }) {
 
   return (
     <div
-      className="min-vh-100 d-flex align-items-center justify-content-center px-3"
+      className="min-vh-100 d-flex align-items-center position-relative overflow-hidden px-3 py-3"
       style={{
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f172a 100%)',
+        background: 'linear-gradient(135deg, #334155 0%, #475569 50%, #1e293b 100%)',
       }}
     >
-      <div
-        className="card border-0 shadow-lg rounded-4 overflow-hidden"
-        style={{
-          maxWidth: '430px',
-          width: '100%',
-          backgroundColor: '#ffffff',
-        }}
-      >
-        <div
-          className="px-4 py-4 text-white text-center"
-          style={{
-            background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-          }}
-        >
-          <span className="badge bg-white text-primary fw-semibold px-3 py-1 rounded-pill mb-2">
-            RESPONSZO
-          </span>
-          <h3 className="fw-bold mb-1">Welcome Back</h3>
-          <p className="small mb-0 opacity-75">Sign in to your Gmail Data Extractor</p>
-        </div>
+      <style>{`
+        @keyframes cardEnter {
+          from { opacity: 0; transform: translateY(20px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .glass-card {
+          animation: cardEnter 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+          background: rgba(255, 255, 255, 0.12);
+          backdrop-filter: blur(24px);
+          -webkit-backdrop-filter: blur(24px);
+          border: 1px solid rgba(255, 255, 255, 0.24);
+        }
+        .glass-input {
+          background: rgba(255, 255, 255, 0.14) !important;
+          border: 1px solid rgba(255, 255, 255, 0.25) !important;
+          color: #ffffff !important;
+        }
+        .glass-input::placeholder { color: rgba(255, 255, 255, 0.65) !important; }
+        .glass-input:focus {
+          background: rgba(255, 255, 255, 0.2) !important;
+          box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2) !important;
+        }
+      `}</style>
 
-        <div className="card-body p-4 p-sm-5">
-          {status.message && (
-            <div className={`alert alert-${status.type} py-2 small rounded-3`} role="alert">
-              {status.message}
-            </div>
-          )}
+      <div className="container position-relative" style={{ zIndex: 2 }}>
+        <div className="row justify-content-center">
+          <div className="col-12 col-sm-10 col-md-7 col-lg-5">
+            <div className="glass-card rounded-4 p-4 p-sm-5 text-white shadow-lg mx-auto" style={{ maxWidth: '460px' }}>
+              <h3 className="fw-bold mb-1">Sign in</h3>
+              <p className="small opacity-75 mb-4">Good to see you again.</p>
 
-          <form onSubmit={handleSubmit}>
-            <div className="mb-3">
-              <label htmlFor="email" className="form-label fw-semibold small text-secondary">
-                Email Address
-              </label>
-              <input
-                id="email"
-                type="email"
-                className="form-control form-control-lg fs-6 rounded-3 bg-light border-0"
-                placeholder="name@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
+              {status.message && (
+                <div className={`alert alert-${status.type} py-2 small rounded-3`} role="alert">
+                  {status.message}
+                </div>
+              )}
 
-            <div className="mb-4">
-              <label htmlFor="password" className="form-label fw-semibold small text-secondary">
-                Password
-              </label>
-              <div className="input-group">
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  className="form-control form-control-lg fs-6 rounded-start-3 bg-light border-0"
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
+              <form onSubmit={handleSubmit} noValidate>
+                <div className="mb-3">
+                  <label htmlFor="email" className="form-label small fw-medium opacity-90">
+                    Email address
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    className="form-control form-control-lg fs-6 rounded-3 glass-input"
+                    placeholder="Enter your email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+
+                <div className="mb-4">
+                  <label htmlFor="password" className="form-label small fw-medium opacity-90">
+                    Password
+                  </label>
+                  <div className="input-group">
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      className="form-control form-control-lg fs-6 rounded-start-3 glass-input"
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className="btn glass-input rounded-end-3 px-3 small"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                    >
+                      {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn btn-light btn-lg w-100 fs-6 fw-semibold rounded-3 text-dark shadow-sm mb-4"
+                  disabled={loading}
+                >
+                  {loading ? 'Signing in...' : 'Sign in →'}
+                </button>
+              </form>
+
+              <div className="d-flex align-items-baseline justify-content-center gap-1 small opacity-90">
+                <span>New to Responszo?</span>
                 <button
                   type="button"
-                  className="btn btn-light border-0 text-secondary fw-medium rounded-end-3 px-3"
-                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="btn btn-link btn-sm p-0 text-white fw-semibold align-baseline"
+                  onClick={onSwitchToRegister}
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  Create an account
                 </button>
               </div>
             </div>
-
-            <button
-              type="submit"
-              className="btn btn-primary btn-lg w-100 fs-6 fw-semibold rounded-3 shadow-sm mb-3"
-              disabled={loading}
-            >
-              {loading ? 'Signing in...' : 'Sign In'}
-            </button>
-          </form>
-
-          <div className="text-center small text-muted">
-            Don&apos;t have an account?{' '}
-            <button
-              type="button"
-              className="btn btn-link btn-sm p-0 fw-semibold text-decoration-none"
-              onClick={onSwitchToRegister}
-            >
-              Register
-            </button>
           </div>
         </div>
       </div>
