@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export default function Login() {
+export default function Login({ onLoginSuccess }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -24,7 +24,7 @@ export default function Login() {
       if (!response.ok) {
         setStatus({ type: 'danger', message: data.detail || 'Login failed' })
       } else {
-        setStatus({ type: 'success', message: `Welcome, ${data.email}` })
+        onLoginSuccess(data.email)
       }
     } catch {
       setStatus({ type: 'danger', message: 'Cannot connect to server' })
@@ -34,29 +34,49 @@ export default function Login() {
   }
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center bg-light px-3">
-      <div className="card border-0 shadow-sm rounded-4" style={{ maxWidth: '400px', width: '100%' }}>
-        <div className="card-body p-4 p-sm-5">
-          <div className="text-center mb-4">
-            <h2 className="fw-bold text-dark mb-1">Welcome Back</h2>
-            <p className="text-muted small mb-0">Sign in to your account</p>
-          </div>
+    <div
+      className="min-vh-100 d-flex align-items-center justify-content-center px-3"
+      style={{
+        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f172a 100%)',
+      }}
+    >
+      <div
+        className="card border-0 shadow-lg rounded-4 overflow-hidden"
+        style={{
+          maxWidth: '430px',
+          width: '100%',
+          backgroundColor: '#ffffff',
+        }}
+      >
+        <div
+          className="px-4 py-4 text-white text-center"
+          style={{
+            background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+          }}
+        >
+          <span className="badge bg-white text-primary fw-semibold px-3 py-1 rounded-pill mb-2">
+            RESPONSZO
+          </span>
+          <h3 className="fw-bold mb-1">Welcome Back</h3>
+          <p className="small mb-0 opacity-75">Sign in to your Gmail Data Extractor</p>
+        </div>
 
+        <div className="card-body p-4 p-sm-5">
           {status.message && (
-            <div className={`alert alert-${status.type} py-2 small`} role="alert">
+            <div className={`alert alert-${status.type} py-2 small rounded-3`} role="alert">
               {status.message}
             </div>
           )}
 
           <form onSubmit={handleSubmit}>
             <div className="mb-3">
-              <label htmlFor="email" className="form-label fw-medium small text-secondary">
-                Email address
+              <label htmlFor="email" className="form-label fw-semibold small text-secondary">
+                Email Address
               </label>
               <input
                 id="email"
                 type="email"
-                className="form-control form-control-lg fs-6"
+                className="form-control form-control-lg fs-6 rounded-3 bg-light border-0"
                 placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -65,14 +85,14 @@ export default function Login() {
             </div>
 
             <div className="mb-4">
-              <label htmlFor="password" className="form-label fw-medium small text-secondary">
+              <label htmlFor="password" className="form-label fw-semibold small text-secondary">
                 Password
               </label>
               <div className="input-group">
                 <input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
-                  className="form-control form-control-lg fs-6"
+                  className="form-control form-control-lg fs-6 rounded-start-3 bg-light border-0"
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -80,7 +100,7 @@ export default function Login() {
                 />
                 <button
                   type="button"
-                  className="btn btn-outline-secondary"
+                  className="btn btn-light border-0 text-secondary fw-medium rounded-end-3 px-3"
                   onClick={() => setShowPassword((prev) => !prev)}
                 >
                   {showPassword ? 'Hide' : 'Show'}
@@ -90,7 +110,7 @@ export default function Login() {
 
             <button
               type="submit"
-              className="btn btn-primary btn-lg w-100 fs-6 fw-semibold"
+              className="btn btn-primary btn-lg w-100 fs-6 fw-semibold rounded-3 shadow-sm"
               disabled={loading}
             >
               {loading ? 'Signing in...' : 'Sign In'}
