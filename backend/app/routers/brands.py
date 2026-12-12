@@ -145,6 +145,37 @@ def list_brand_leads(slug: str, conn: sqlite3.Connection = Depends(get_db)) -> l
     return [dict(row) for row in rows]
 
 
+from pydantic import BaseModel
+from app.services.whatsapp_client import send_whatsapp_message
+
+
+class SendTemplateRequest(BaseModel):
+    to_phone: str
+    template_name: str = "hello_world"
+    language_code: str = "en_US"
+
+
+@router.post("/brands/{slug}/send-template")
+async def send_template_to_customer(
+    slug: str,
+    payload: SendTemplateRequest,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """Send an approved WhatsApp template message to initiate chat with a customer."""
+    brand = _require_brand(conn, slug)
+    wa_payload = {
+        "messaging_product": "whatsapp",
+        "to": payload.to_phone.strip(),
+        "type": "template",
+        "template": {
+            "name": payload.template_name.strip(),
+            "language": {"code": payload.language_code.strip()},
+        },
+    }
+    sent = await send_whatsapp_message(brand, wa_payload)
+    return {"status": "sent" if sent else "failed", "to": payload.to_phone, "template": payload.template_name}
+
+
 @router.post("/simulate/chat")
 async def simulate_chat(payload: SimulateChatRequest, conn: sqlite3.Connection = Depends(get_db)) -> dict:
     """Simulate an incoming WhatsApp message for a given brand without hitting Meta."""
