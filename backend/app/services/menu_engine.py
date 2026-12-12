@@ -48,21 +48,47 @@ def _main_menu_payload(brand: Brand, user_phone: str) -> dict:
         to_phone=user_phone,
         body=f"{brand.greeting_text}\n\nYou can also type any question about {brand.name}.",
         buttons=[
-            ("action:models", "Browse Models"),
+            ("action:models", "Browse Properties"),
             ("action:offers", "Offers & Pricing"),
-            ("action:test_drive", "Book Test Drive"),
+            ("action:test_drive", "Book Site Visit"),
         ],
     )
 
 
-def _models_list_payload(conn: sqlite3.Connection, brand: Brand, user_phone: str) -> dict:
+def _models_list_payload(
+    conn: sqlite3.Connection,
+    brand: Brand,
+    user_phone: str,
+    category: str | None = None,
+) -> dict:
+    if category is None:
+        cat_rows = conn.execute(
+            "SELECT category, COUNT(*) as cnt FROM vehicles WHERE brand_id = ? GROUP BY category ORDER BY MIN(id)",
+            (brand.id,),
+        ).fetchall()
+        if not cat_rows:
+            return build_text_payload(user_phone, f"No properties are currently listed for {brand.name}.")
+        if len(cat_rows) > 1:
+            rows = [
+                (f"category:{r['category']}", r["category"], f"{r['cnt']} listings available")
+                for r in cat_rows
+            ]
+            return build_list_payload(
+                to_phone=user_phone,
+                body=f"Choose a {brand.name} property category:",
+                button_label="View Categories",
+                section_title="Property Types",
+                rows=rows,
+            )
+        category = cat_rows[0]["category"]
+
     rows_db = conn.execute(
-        "SELECT * FROM vehicles WHERE brand_id = ? ORDER BY id",
-        (brand.id,),
+        "SELECT * FROM vehicles WHERE brand_id = ? AND category = ? ORDER BY id LIMIT 10",
+        (brand.id, category),
     ).fetchall()
     vehicles = [Vehicle.from_row(r) for r in rows_db]
     if not vehicles:
-        return build_text_payload(user_phone, f"No models are currently listed for {brand.name}.")
+        return build_text_payload(user_phone, f"No {category} properties are currently listed for {brand.name}.")
 
     rows = [
         (f"vehicle:{v.code}", v.name, f"{v.category} | {v.price_range}")
@@ -70,9 +96,9 @@ def _models_list_payload(conn: sqlite3.Connection, brand: Brand, user_phone: str
     ]
     return build_list_payload(
         to_phone=user_phone,
-        body=f"Explore {brand.name} models below:",
-        button_label="View Models",
-        section_title=f"{brand.name} Lineup",
+        body=f"Top {category} properties in {brand.name}:",
+        button_label="View Properties",
+        section_title=f"{category} Listings",
         rows=rows,
     )
 
@@ -165,6 +191,12 @@ async def process_brand_message(
         _save_session(conn, session)
         return _models_list_payload(conn, brand, user_phone)
 
+    if interactive_id and interactive_id.startswith("category:"):
+        category = interactive_id.split(":", 1)[1]
+        session.state = "menu"
+        _save_session(conn, session)
+        return _models_list_payload(conn, brand, user_phone, category=category)
+
     if interactive_id == "action:offers":
         session.state = "menu"
         _save_session(conn, session)
@@ -172,8 +204,8 @@ async def process_brand_message(
             to_phone=user_phone,
             body=brand.offers_text,
             buttons=[
-                ("action:models", "Browse Models"),
-                ("action:test_drive", "Book Test Drive"),
+                ("action:models", "Browse Properties"),
+                ("action:test_drive", "Book Site Visit"),
                 ("action:menu", "Main Menu"),
             ],
         )
@@ -183,16 +215,27 @@ async def process_brand_message(
         vehicle = _find_vehicle(conn, brand.id, code)
         if vehicle is None:
             return build_text_payload(user_phone, f"That model was not found in {brand.name}'s catalog.")
+        detail_lines = []
+        for part in vehicle.highlights.split("|"):
+            item = part.strip()
+            if not item:
+                continue
+            if ":" in item:
+                label, val = item.split(":", 1)
+                detail_lines.append(f"*{label.strip()}:* {val.strip()}")
+            else:
+                detail_lines.append(item)
+        formatted_highlights = "\n".join(detail_lines)
         return build_buttons_payload(
             to_phone=user_phone,
             body=(
                 f"*{vehicle.name}* ({vehicle.category})\n"
-                f"Price: {vehicle.price_range}\n"
-                f"Highlights: {vehicle.highlights}"
+                f"*Price:* {vehicle.price_range}\n\n"
+                f"{formatted_highlights}"
             ),
             buttons=[
-                (f"book:{vehicle.code}", "Book Test Drive"),
-                ("action:models", "All Models"),
+                (f"book:{vehicle.code}", "Book Site Visit"),
+                ("action:models", "All Categories"),
                 ("action:menu", "Main Menu"),
             ],
         )
@@ -210,7 +253,7 @@ async def process_brand_message(
         _save_session(conn, session)
         return build_text_payload(
             user_phone,
-            f"Great! Let's book your {brand.name} test drive. Please reply with your full name (or type 'cancel').",
+            f"Great! Let's book your {brand.name} site visit. Please reply with your full name (or type 'cancel').",
         )
 
     if session.state in {"awaiting_name", "awaiting_model", "awaiting_city"}:
