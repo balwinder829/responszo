@@ -393,6 +393,8 @@ def sync_99acres_emails() -> list:
 
     extracted = []
     for msg in messages:
+        if emails_collection.find_one({"gmail_id": msg["id"]}):
+            continue
         detail = service.users().messages().get(
             userId="me",
             id=msg["id"],
