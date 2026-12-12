@@ -140,13 +140,6 @@ export default function Dashboard({ userEmail, userPlan, authToken, onOpenPlans,
             >
               {sidebarOpen ? 'Connect Gmail' : 'Gmail'}
             </button>
-            <button
-              className={`btn text-white sidebar-btn rounded-3 py-2 fw-medium ${sidebarOpen ? 'text-start px-3' : 'text-center px-1 small'}`}
-              onClick={handleExtract}
-              disabled={loading}
-            >
-              {loading ? (sidebarOpen ? 'Extracting...' : '...') : sidebarOpen ? 'Extract Emails' : 'Sync'}
-            </button>
           </div>
         </div>
 

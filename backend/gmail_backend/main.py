@@ -283,6 +283,11 @@ def gmail_callback(code: str):
         except Exception as exc:
             print(f"Gmail watch error: {exc}")
 
+    try:
+        sync_99acres_emails()
+    except Exception as exc:
+        print(f"Initial sync error: {exc}")
+
     return RedirectResponse(url=f"{FRONTEND_URL}/?gmail=connected")
 
 
