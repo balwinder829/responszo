@@ -28,6 +28,7 @@ GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "")
 JWT_SECRET = os.getenv("JWT_SECRET", "")
 STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY")
+GOOGLE_PUBSUB_TOPIC = os.getenv("GOOGLE_PUBSUB_TOPIC", "")
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 
 app = FastAPI()
@@ -272,6 +273,16 @@ def gmail_callback(code: str):
         },
         upsert=True,
     )
+    if GOOGLE_PUBSUB_TOPIC:
+        try:
+            service = build("gmail", "v1", credentials=creds)
+            service.users().watch(
+                userId="me",
+                body={"topicName": GOOGLE_PUBSUB_TOPIC, "labelIds": ["INBOX"]},
+            ).execute()
+        except Exception as exc:
+            print(f"Gmail watch error: {exc}")
+
     return RedirectResponse(url=f"{FRONTEND_URL}/?gmail=connected")
 
 
@@ -402,6 +413,13 @@ def sync_99acres_emails() -> list:
         extracted.append(email_doc)
 
     return extracted
+
+
+@app.post("/api/gmail/webhook")
+def gmail_webhook(payload: dict):
+    if "message" in payload:
+        sync_99acres_emails()
+    return {"status": "ok"}
 
 
 @app.post("/api/gmail/extract")
