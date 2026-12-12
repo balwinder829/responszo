@@ -11,7 +11,7 @@ export default function Plans({ userEmail, onPlanPurchased, onBackToLogin }) {
     description: 'Complete Gmail lead extraction & MongoDB storage for your real estate business.',
     features: [
       'Unlimited @99acres.com lead extraction',
-      'Name, Phone, Email, BHK, Location & Price parsing',
+      'Name, Phone, Email, Property Type, BHK, Location & Price parsing',
       'MongoDB Atlas cloud storage',
       'Priority support',
     ],

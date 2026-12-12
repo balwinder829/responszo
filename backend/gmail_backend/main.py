@@ -309,6 +309,7 @@ def extract_phone(text: str) -> str:
 def parse_99acres_email(subject: str, body_text: str, date_str: str) -> dict:
     combined = f"{subject}\n{body_text}"
 
+    property_type = "just listed" if "just listed" in combined.lower() else "inquiry"
     bhk_match = re.search(r"\b(\d+\s*BHK)\b", combined, re.IGNORECASE)
     price_match = re.search(r"(Rs\.?\s*[\d.,]+\s*(?:Cr|Lac|Lakh|Crore)?)", combined, re.IGNORECASE)
     location_match = re.search(
@@ -339,6 +340,7 @@ def parse_99acres_email(subject: str, body_text: str, date_str: str) -> dict:
         "name": name,
         "phone": phone,
         "lead_email": lead_email,
+        "property_type": property_type,
         "bhk": bhk_match.group(1).strip() if bhk_match else "",
         "location": location_match.group(0).strip() if location_match else "",
         "price": price_match.group(1).strip() if price_match else "",

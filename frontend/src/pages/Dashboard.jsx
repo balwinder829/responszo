@@ -332,7 +332,9 @@ export default function Dashboard({ userEmail, userPlan, authToken, onOpenPlans,
                     ['Name', selectedEmail.name],
                     ['Phone Number', selectedEmail.phone],
                     ['Email', selectedEmail.lead_email],
+                    ['Property Type', selectedEmail.property_type],
                     ['BHK', selectedEmail.bhk],
+                    ['Property Type', selectedEmail.property_type],
                     ['Location', selectedEmail.location],
                     ['Price', selectedEmail.price],
                   ].map(([label, val]) => (
@@ -355,6 +357,8 @@ export default function Dashboard({ userEmail, userPlan, authToken, onOpenPlans,
                       <div className="fw-semibold text-white">{selectedEmail.date || '-'}</div>
                     </div>
                   </div>
+                  <div className="col-12">property_type: {selectedEmail.property_type || '-'}</div>
+                    
                   <div className="col-12">
                     <div
                       className="p-3 rounded-3"
