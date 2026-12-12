@@ -24,8 +24,9 @@ load_dotenv(find_dotenv())
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
-GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "http://localhost:8001/api/gmail/callback")
-JWT_SECRET = os.getenv("JWT_SECRET", "responszo-dev-jwt-secret")
+GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "")
+JWT_SECRET = os.getenv("JWT_SECRET", "")
 STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY")
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 
@@ -33,7 +34,7 @@ app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", FRONTEND_URL).split(",")],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -197,8 +198,8 @@ def create_stripe_checkout_session(payload: StripeCheckoutRequest):
                 "quantity": 1,
             }
         ],
-        success_url="http://localhost:5173/?stripe_session_id={CHECKOUT_SESSION_ID}",
-        cancel_url="http://localhost:5173/?payment=cancelled",
+        success_url=f"{FRONTEND_URL}/?stripe_session_id={{CHECKOUT_SESSION_ID}}",
+        cancel_url=f"{FRONTEND_URL}/?payment=cancelled",
     )
     return {"checkout_url": session.url}
 
@@ -271,7 +272,7 @@ def gmail_callback(code: str):
         },
         upsert=True,
     )
-    return RedirectResponse(url="http://localhost:5173/?gmail=connected")
+    return RedirectResponse(url=f"{FRONTEND_URL}/?gmail=connected")
 
 
 def _find_part_text(payload: dict, mime_type: str) -> str:

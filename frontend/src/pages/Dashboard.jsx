@@ -9,10 +9,12 @@ export default function Dashboard({ userEmail, userPlan, authToken, onOpenPlans,
 
   const isLocked = !userPlan || userPlan.status !== 'Active'
 
+  const API_URL = import.meta.env.VITE_API_URL
+
   const fetchStoredEmails = async () => {
     if (isLocked) return
     try {
-      const res = await fetch('http://localhost:8001/api/gmail/emails', {
+      const res = await fetch(`${API_URL}/api/gmail/emails`, {
         headers: { Authorization: `Bearer ${authToken}` },
       })
       const data = await res.json()
@@ -38,7 +40,7 @@ export default function Dashboard({ userEmail, userPlan, authToken, onOpenPlans,
 
   const handleConnectGmail = async () => {
     try {
-      const res = await fetch('http://localhost:8001/api/gmail/auth-url', {
+      const res = await fetch(`${API_URL}/api/gmail/auth-url`, {
         headers: { Authorization: `Bearer ${authToken}` },
       })
       const data = await res.json()
@@ -56,7 +58,7 @@ export default function Dashboard({ userEmail, userPlan, authToken, onOpenPlans,
     setLoading(true)
     setStatus('')
     try {
-      const res = await fetch('http://localhost:8001/api/gmail/extract', {
+      const res = await fetch(`${API_URL}/api/gmail/extract`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${authToken}` },
       })

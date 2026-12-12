@@ -13,7 +13,8 @@ export default function Login({ onLoginSuccess, onSwitchToRegister }) {
     setLoading(true)
 
     try {
-      const response = await fetch('http://localhost:8001/api/login', {
+      const API_URL = import.meta.env.VITE_API_URL
+      const response = await fetch(`${API_URL}/api/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),

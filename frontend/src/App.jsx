@@ -34,7 +34,8 @@ export default function App() {
     const sessionId = params.get('stripe_session_id')
     if (sessionId) {
       window.history.replaceState({}, '', '/')
-      fetch('http://localhost:8001/api/stripe/verify-session', {
+      const API_URL = import.meta.env.VITE_API_URL
+      fetch(`${API_URL}/api/stripe/verify-session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: sessionId }),

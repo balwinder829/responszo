@@ -21,7 +21,8 @@ export default function Plans({ userEmail, onPlanPurchased, onBackToLogin }) {
     setLoading(true)
     setError('')
     try {
-      const res = await fetch('http://localhost:8001/api/stripe/create-checkout-session', {
+      const API_URL = import.meta.env.VITE_API_URL
+      const res = await fetch(`${API_URL}/api/stripe/create-checkout-session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: userEmail }),
